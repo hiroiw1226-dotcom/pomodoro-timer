@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="シンプルなポモドーロタイマー。集中と休憩を繰り返して生産性を高めましょう。">
   <title>ポモドーロタイマー</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -324,7 +325,7 @@ function startTimer() {
   elRingWrap.classList.add('pulsing');
   interval = setInterval(() => {
     remainingSecs--;
-    if (currentMode === 'work') focusMinutes = Math.round(focusMinutes + 1/60 * 10) / 10;
+    if (currentMode === 'work') focusMinutes += 1 / 60;
     render();
     if (remainingSecs <= 0) onComplete();
   }, 1000);
@@ -344,7 +345,7 @@ function onComplete() {
     streak++;
     addLog('作業完了', 'work', MODES.work.mins + '分');
     updateTomatoes();
-    if (pomodoros % 4 === 0) setMode('long');
+    if (pomodoros % 4 === 0) { streak = 0; setMode('long'); }
     else setMode('short');
   } else {
     addLog('休憩完了', 'break', MODES[currentMode].mins + '分');
