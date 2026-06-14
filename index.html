@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ポモドーロタイマー</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+
+    .app {
+      text-align: center;
+      width: 360px;
+    }
+
+    .mode-tabs {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      margin-bottom: 32px;
+    }
+
+    .mode-btn {
+      padding: 6px 16px;
+      border-radius: 20px;
+      border: none;
+      font-size: 13px;
+      cursor: pointer;
+      background: transparent;
+      color: #888;
+      transition: all 0.2s;
+    }
+
+    .mode-btn.active {
+      background: rgba(255,255,255,0.15);
+      color: #fff;
+    }
+
+    .timer-ring {
+      position: relative;
+      width: 260px;
+      height: 260px;
+      margin: 0 auto 32px;
+    }
+
+    .timer-ring svg {
+      transform: rotate(-90deg);
+    }
+
+    .ring-bg {
+      fill: none;
+      stroke: rgba(255,255,255,0.08);
+      stroke-width: 8;
+    }
+
+    .ring-progress {
+      fill: none;
+      stroke-width: 8;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s linear, stroke 0.4s;
+    }
+
+    .timer-text {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+
+    .time-display {
+      font-size: 56px;
+      font-weight: 200;
+      letter-spacing: 2px;
+      line-height: 1;
+    }
+
+    .phase-label {
+      font-size: 13px;
+      color: #888;
+      margin-top: 6px;
+      letter-spacing: 1px;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      margin-bottom: 40px;
+    }
+
+    .btn-main {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: none;
+      font-size: 26px;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-main:active { transform: scale(0.95); }
+
+    .btn-play {
+      background: #e94560;
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(233,69,96,0.4);
+    }
+
+    .btn-play:hover { opacity: 0.9; }
+
+    .btn-secondary {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255,255,255,0.2);
+      background: transparent;
+      color: #aaa;
+      font-size: 16px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-secondary:hover { border-color: rgba(255,255,255,0.5); color: #fff; }
+
+    .stats {
+      display: flex;
+      gap: 32px;
+      justify-content: center;
+    }
+
+    .stat {
+      text-align: center;
+    }
+
+    .stat-number {
+      font-size: 28px;
+      font-weight: 200;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: #666;
+      letter-spacing: 1px;
+      margin-top: 2px;
+      text-transform: uppercase;
+    }
+
+    .log {
+      margin-top: 40px;
+      width: 100%;
+      max-height: 120px;
+      overflow-y: auto;
+      text-align: left;
+    }
+
+    .log::-webkit-scrollbar { width: 4px; }
+    .log::-webkit-scrollbar-track { background: transparent; }
+    .log::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 2px; }
+
+    .log-item {
+      font-size: 12px;
+      color: #555;
+      padding: 4px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .log-item .tag {
+      font-size: 11px;
+      padding: 1px 8px;
+      border-radius: 10px;
+    }
+
+    .tag-work { background: rgba(233,69,96,0.2); color: #e94560; }
+    .tag-break { background: rgba(52,168,130,0.2); color: #34a882; }
+
+    .tomato-count {
+      display: flex;
+      gap: 6px;
+      justify-content: center;
+      margin-bottom: 24px;
+      min-height: 20px;
+    }
+
+    .tomato {
+      font-size: 18px;
+      opacity: 0.3;
+      transition: opacity 0.3s;
+    }
+
+    .tomato.done { opacity: 1; }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+
+    .pulsing .time-display { animation: pulse 2s ease-in-out infinite; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="mode-tabs">
+    <button class="mode-btn active" data-mode="work">作業</button>
+    <button class="mode-btn" data-mode="short">短休憩</button>
+    <button class="mode-btn" data-mode="long">長休憩</button>
+  </div>
+
+  <div class="tomato-count" id="tomatoRow"></div>
+
+  <div class="timer-ring" id="timerRing">
+    <svg width="260" height="260" viewBox="0 0 260 260">
+      <circle class="ring-bg" cx="130" cy="130" r="118"/>
+      <circle class="ring-progress" id="ringProgress" cx="130" cy="130" r="118"/>
+    </svg>
+    <div class="timer-text">
+      <div class="time-display" id="timeDisplay">25:00</div>
+      <div class="phase-label" id="phaseLabel">集中しよう</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn-secondary" id="btnReset" title="リセット">&#8635;</button>
+    <button class="btn-main btn-play" id="btnPlay">&#9654;</button>
+    <button class="btn-secondary" id="btnSkip" title="スキップ">&#9655;&#9655;</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-number" id="statPomodoros">0</div>
+      <div class="stat-label">ポモドーロ</div>
+    </div>
+    <div class="stat">
+      <div class="stat-number" id="statMinutes">0</div>
+      <div class="stat-label">集中分</div>
+    </div>
+    <div class="stat">
+      <div class="stat-number" id="statStreak">0</div>
+      <div class="stat-label">連続</div>
+    </div>
+  </div>
+
+  <div class="log" id="log"></div>
+</div>
+
+<script>
+const MODES = {
+  work:  { label: '集中しよう', mins: 25, color: '#e94560' },
+  short: { label: '短い休憩',   mins: 5,  color: '#34a882' },
+  long:  { label: '長い休憩',   mins: 15, color: '#4e8ef7' },
+};
+
+let currentMode = 'work';
+let totalSecs = 25 * 60;
+let remainingSecs = totalSecs;
+let running = false;
+let interval = null;
+let pomodoros = 0;
+let focusMinutes = 0;
+let streak = 0;
+
+const CIRCUMFERENCE = 2 * Math.PI * 118;
+
+const elDisplay  = document.getElementById('timeDisplay');
+const elLabel    = document.getElementById('phaseLabel');
+const elRing     = document.getElementById('ringProgress');
+const elPlay     = document.getElementById('btnPlay');
+const elReset    = document.getElementById('btnReset');
+const elSkip     = document.getElementById('btnSkip');
+const elRingWrap = document.getElementById('timerRing');
+const elLog      = document.getElementById('log');
+const elTomatoes = document.getElementById('tomatoRow');
+
+elRing.style.strokeDasharray = CIRCUMFERENCE;
+
+function fmt(s) {
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  totalSecs = MODES[mode].mins * 60;
+  remainingSecs = totalSecs;
+  elLabel.textContent = MODES[mode].label;
+  elRing.style.stroke = MODES[mode].color;
+  elPlay.style.background = MODES[mode].color;
+  elPlay.style.boxShadow = `0 4px 20px ${MODES[mode].color}66`;
+  if (running) stopTimer();
+  render();
+}
+
+function render() {
+  elDisplay.textContent = fmt(remainingSecs);
+  const ratio = remainingSecs / totalSecs;
+  elRing.style.strokeDashoffset = CIRCUMFERENCE * ratio;
+}
+
+function startTimer() {
+  running = true;
+  elPlay.innerHTML = '&#9646;&#9646;';
+  elRingWrap.classList.add('pulsing');
+  interval = setInterval(() => {
+    remainingSecs--;
+    if (currentMode === 'work') focusMinutes = Math.round(focusMinutes + 1/60 * 10) / 10;
+    render();
+    if (remainingSecs <= 0) onComplete();
+  }, 1000);
+}
+
+function stopTimer() {
+  running = false;
+  elPlay.innerHTML = '&#9654;';
+  elRingWrap.classList.remove('pulsing');
+  clearInterval(interval);
+}
+
+function onComplete() {
+  stopTimer();
+  if (currentMode === 'work') {
+    pomodoros++;
+    streak++;
+    addLog('作業完了', 'work', MODES.work.mins + '分');
+    updateTomatoes();
+    if (pomodoros % 4 === 0) setMode('long');
+    else setMode('short');
+  } else {
+    addLog('休憩完了', 'break', MODES[currentMode].mins + '分');
+    setMode('work');
+  }
+  updateStats();
+  notify();
+}
+
+function addLog(text, type, duration) {
+  const now = new Date();
+  const time = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  const item = document.createElement('div');
+  item.className = 'log-item';
+  item.innerHTML = `<span>${time} ${text}</span><span class="tag tag-${type}">${duration}</span>`;
+  elLog.prepend(item);
+}
+
+function updateStats() {
+  document.getElementById('statPomodoros').textContent = pomodoros;
+  document.getElementById('statMinutes').textContent = Math.floor(focusMinutes);
+  document.getElementById('statStreak').textContent = streak;
+}
+
+function updateTomatoes() {
+  const count = pomodoros % 4 || (pomodoros > 0 ? 4 : 0);
+  elTomatoes.innerHTML = '';
+  for (let i = 0; i < 4; i++) {
+    const t = document.createElement('span');
+    t.className = 'tomato' + (i < count ? ' done' : '');
+    t.textContent = '🍅';
+    elTomatoes.appendChild(t);
+  }
+}
+
+function notify() {
+  if (Notification.permission === 'granted') {
+    new Notification('ポモドーロタイマー', {
+      body: currentMode === 'work' ? '集中タイムスタート！' : '休憩完了！',
+      icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><text y="28" font-size="28">🍅</text></svg>'
+    });
+  } else if (Notification.permission !== 'denied') {
+    Notification.requestPermission();
+  }
+}
+
+elPlay.addEventListener('click', () => running ? stopTimer() : startTimer());
+elReset.addEventListener('click', () => { stopTimer(); remainingSecs = totalSecs; render(); });
+elSkip.addEventListener('click', () => { stopTimer(); remainingSecs = 0; onComplete(); });
+
+document.querySelectorAll('.mode-btn').forEach(b => {
+  b.addEventListener('click', () => setMode(b.dataset.mode));
+});
+
+setMode('work');
+updateTomatoes();
+if (Notification.permission !== 'denied') Notification.requestPermission();
+</script>
+</body>
+</html>
